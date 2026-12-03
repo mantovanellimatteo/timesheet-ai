@@ -18,7 +18,14 @@
     <div id="tsparticles"></div>
     <div class="glass-container">
         <header>
-            <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">Light</button>
+            <div class="header-actions">
+                <div class="user-chip hidden" id="user-chip">
+                    <img id="user-avatar" alt="" referrerpolicy="no-referrer">
+                    <span id="user-name"></span>
+                    <a href="/logout" class="user-logout" title="Esci">Esci</a>
+                </div>
+                <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">Light</button>
+            </div>
             <img src="logo.png" alt="Smeup Logo" class="logo" onclick="triggerEasterEgg()" style="cursor: pointer; position: relative; z-index: 100;">
             <h1>Timesheet-AI</h1>
             <p>Agent AI offline per il controllo automatico dei timesheet</p>

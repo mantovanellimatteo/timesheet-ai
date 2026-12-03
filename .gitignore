@@ -33,3 +33,6 @@ env/
 
 # Configurazione personale (nominativi, email, orari)
 workforce.json
+
+# Segreti (credenziali Google, chiave sessione)
+.env

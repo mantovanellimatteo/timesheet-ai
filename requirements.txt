@@ -5,3 +5,7 @@ pandas>=2.0,<4.0
 openpyxl>=3.1
 requests>=2.31
 python-multipart>=0.0.9
+# Login Google (OpenID Connect)
+authlib>=1.3
+itsdangerous>=2.1
+httpx>=0.27

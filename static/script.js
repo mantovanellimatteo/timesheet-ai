@@ -41,6 +41,32 @@ function dot(kind) {
     return `<i class="dot dot-${kind}"></i>`;
 }
 
+// ===== AUTENTICAZIONE =====
+// Se la sessione è scaduta le API rispondono 401: si torna alla pagina di login
+const _origFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+    const res = await _origFetch(...args);
+    if (res.status === 401) {
+        window.location.href = '/login';
+    }
+    return res;
+};
+
+async function loadCurrentUser() {
+    try {
+        const res = await _origFetch('/api/me');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.auth_enabled || !data.user) return;
+        const chip = document.getElementById('user-chip');
+        const avatar = document.getElementById('user-avatar');
+        document.getElementById('user-name').textContent = data.user.name || data.user.email;
+        chip.title = data.user.email || '';
+        if (data.user.picture) avatar.src = data.user.picture; else avatar.remove();
+        chip.classList.remove('hidden');
+    } catch (e) { /* nessun utente: autenticazione disattivata */ }
+}
+
 let currentData = [];
 let currentPresenceSummary = null;
 let currentActiveTile = 'tile-presence';
@@ -53,6 +79,7 @@ let teamMembersList = [];
 // --- INITIALIZATION ---
 document.addEventListener('DOMContentLoaded', () => {
     hydrateIcons();
+    loadCurrentUser();
     initTheme();
     initParticles();
     initIPs();

@@ -2,11 +2,13 @@ import sqlite3
 from contextlib import asynccontextmanager, closing
 
 import requests
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.middleware.sessions import SessionMiddleware
 
 import config
+from auth import AuthMiddleware, AuthSettings, build_router, current_user
 from analysis import TimesheetError, analyze_timesheet
 from rules_engine import RuleValidationError, compile_rules, validate_expression
 from workcalendar import WorkCalendar, load_workforce_config
@@ -42,7 +44,31 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+# --- Autenticazione Google (attiva solo se configurata) ---
+auth_settings = AuthSettings()
+auth_router = None
+if auth_settings.enabled:
+    auth_router = build_router(auth_settings)
+    app.include_router(auth_router)
+    # L'ordine conta: SessionMiddleware (aggiunto per ultimo) avvolge AuthMiddleware
+    app.add_middleware(AuthMiddleware, settings=auth_settings)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=auth_settings.session_secret,
+        session_cookie="timesheet_session",
+        max_age=auth_settings.session_max_age,
+        same_site="lax",
+        https_only=auth_settings.https_only,
+    )
+
+
+@app.get("/api/me")
+def me(request: Request):
+    if not auth_settings.enabled:
+        return {"auth_enabled": False, "user": None}
+    return {"auth_enabled": True, "user": current_user(request)}
 
 
 class RuleInput(BaseModel):

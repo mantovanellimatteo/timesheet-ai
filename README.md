@@ -166,6 +166,8 @@ timesheet-ai/
 ├── analysis.py          # Pipeline di analisi: parsing, controlli, presenze, context switching
 ├── rules_engine.py      # Validazione (AST) e valutazione sicura delle regole custom
 ├── config.py            # Configurazione da variabili d'ambiente + validazione host Ollama
+├── auth.py              # Login con Google (OpenID Connect), sessione e protezione delle pagine
+├── .env.example         # Esempio di configurazione credenziali (copiare in .env)
 ├── workcalendar.py      # Festività, chiusure, patroni per sede, orari per tecnico
 ├── workforce.example.json # Esempio di configurazione tecnici/sedi (copiare in workforce.json)
 ├── requirements.txt     # Dipendenze runtime
@@ -228,6 +230,24 @@ Ogni riga viene classificata in base al **Gruppo TimeSheet** (in mancanza, dalla
 - giornata coperta solo da assenze → *assenza giustificata*.
 
 **Altri controlli automatici:** commessa mancante su attività cliente (errore), timesheet non confermato (`Stato TimeSheet` ≠ 80), nota mancante, possibili duplicati (stesso tecnico, giorno, commessa, fascia oraria e nota).
+
+---
+
+## 🔐 Accesso con Google
+
+Se `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` sono impostati, il portale richiede il login con un account
+Google: sono ammessi gli account Google Workspace dei domini in `AUTH_ALLOWED_DOMAINS` (verificati tramite il
+claim firmato `hd`) e le email in `AUTH_ALLOWED_EMAILS`. Senza configurazione l'autenticazione è disattivata.
+
+1. Su [Google Cloud Console](https://console.cloud.google.com/) crea un progetto con l'account aziendale.
+2. *API e servizi → Schermata consenso OAuth*: tipo **Interno** (solo utenti dell'organizzazione Workspace).
+3. *Credenziali → Crea credenziali → ID client OAuth → Applicazione web*, con URI di reindirizzamento
+   autorizzato `<PUBLIC_BASE_URL>/auth/callback`.
+4. Copia `.env.example` in `.env`, compila i valori e aggiungi al servizio systemd
+   `EnvironmentFile=/percorso/timesheet_web_app/.env`.
+
+Tutte le pagine e le API richiedono la sessione (le API rispondono 401). La documentazione automatica
+`/docs` è disattivata.
 
 ---
 
