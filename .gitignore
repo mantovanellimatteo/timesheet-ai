@@ -36,3 +36,7 @@ workforce.json
 
 # Segreti (credenziali Google, chiave sessione)
 .env
+
+# Utenti locali del portale (hash delle password)
+users.json
+users.json.tmp

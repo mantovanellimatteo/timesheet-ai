@@ -166,7 +166,9 @@ timesheet-ai/
 ├── analysis.py          # Pipeline di analisi: parsing, controlli, presenze, context switching
 ├── rules_engine.py      # Validazione (AST) e valutazione sicura delle regole custom
 ├── config.py            # Configurazione da variabili d'ambiente + validazione host Ollama
-├── auth.py              # Login con Google (OpenID Connect), sessione e protezione delle pagine
+├── auth.py              # Login (utenti locali e Google), sessione e protezione delle pagine
+├── local_users.py       # Utenti locali: hash scrypt delle password, blocco dopo tentativi errati
+├── manage_users.py      # Comando per creare/modificare/eliminare gli utenti locali
 ├── .env.example         # Esempio di configurazione credenziali (copiare in .env)
 ├── workcalendar.py      # Festività, chiusure, patroni per sede, orari per tecnico
 ├── workforce.example.json # Esempio di configurazione tecnici/sedi (copiare in workforce.json)
@@ -233,8 +235,21 @@ Ogni riga viene classificata in base al **Gruppo TimeSheet** (in mancanza, dalla
 
 ---
 
-## 🔐 Accesso con Google
+## 🔐 Accesso al portale
 
+### Utenti locali (nome utente e password)
+Attivi quando esiste il file utenti `users.json` (percorso modificabile con `AUTH_USERS_FILE`; il file non è
+versionato). Le password sono salvate solo come hash scrypt; dopo 5 tentativi errati in 15 minuti l'utente
+viene bloccato temporaneamente. Utenti eliminati o disattivati perdono subito la sessione.
+
+```bash
+python3 manage_users.py add mario --name "Mario Rossi"   # chiede la password in modo nascosto
+python3 manage_users.py list
+python3 manage_users.py passwd mario
+python3 manage_users.py disable mario    # oppure enable / remove
+```
+
+### Account Google Workspace
 Se `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` sono impostati, il portale richiede il login con un account
 Google: sono ammessi gli account Google Workspace dei domini in `AUTH_ALLOWED_DOMAINS` (verificati tramite il
 claim firmato `hd`) e le email in `AUTH_ALLOWED_EMAILS`. Senza configurazione l'autenticazione è disattivata.
