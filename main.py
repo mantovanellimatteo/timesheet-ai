@@ -229,4 +229,14 @@ def generate_rule(payload: GenerateRuleInput):
     return {"status": "success", "expression": ai_code, "validation_error": validation_error}
 
 
-app.mount("/", StaticFiles(directory="static", html=True), name="static")
+class RevalidatingStaticFiles(StaticFiles):
+    """File statici con 'no-cache': il browser li riusa solo dopo aver verificato
+    (ETag) che non sono cambiati, così dopo un aggiornamento vede subito CSS e JS nuovi."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/", RevalidatingStaticFiles(directory="static", html=True), name="static")

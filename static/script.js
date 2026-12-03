@@ -1677,76 +1677,76 @@ function generateCharts(data, isExport = false) {
 function exportPDF() {
     const originalTheme = document.body.getAttribute('data-theme');
     const originalTransition = document.body.style.transition;
+    const originalTile = currentActiveTile;
     const element = document.getElementById('results-container');
-    
-    // 1. Forza il tema chiaro per il ricalcolo di textColor nei grafici
+    const exportBtn = document.querySelector('button[onclick="exportPDF()"]');
+    if (exportBtn) exportBtn.disabled = true;
+
+    // 1. Tema chiaro e tutte le tile visibili in sequenza (i grafici delle tile
+    //    nascoste hanno dimensione zero e farebbero fallire html2canvas)
     document.body.style.transition = 'none';
     document.body.setAttribute('data-theme', 'light');
+    element.classList.add('pdf-export');
+    window.scrollTo(0, 0);
 
-    // 2. Forza esplicitamente le variabili CSS su element. 
-    // In questo modo html2canvas erediterà queste variabili dal nodo corrente, senza cercare nel :root
-    element.style.setProperty('--bg-color', '#ffffff');
-    element.style.setProperty('--text-primary', '#1e293b');
-    element.style.setProperty('--text-secondary', '#475569');
-    element.style.setProperty('--card-bg', '#f1f5f9');
-    element.style.setProperty('--glass-border', 'rgba(166, 29, 51, 0.15)');
-    element.style.setProperty('--table-header', 'rgba(166, 29, 51, 0.05)');
-    element.style.setProperty('--table-hover', 'rgba(166, 29, 51, 0.02)');
-    element.style.backgroundColor = '#ffffff';
-    element.style.color = '#1e293b';
-
-    // 3. Modifica esplicita per i tag H4 che contengono i titoli dei grafici
-    const h4Elements = element.querySelectorAll('h4');
-    h4Elements.forEach(h4 => h4.style.color = '#475569');
-
-    // 4. Rigenera i grafici (disabilitando le animazioni)
-    const activeDataForPDF = getActiveData();
-    if (activeDataForPDF && activeDataForPDF.length > 0) {
-        generateCharts(activeDataForPDF, true);
-    }
-    
-    // Attendiamo 500ms per assicurarci che Chart.js abbia renderizzato il canvas e il DOM sia aggiornato
-    setTimeout(() => {
-        const filenameText = document.getElementById('report-filename').textContent;
-        const baseName = filenameText ? filenameText.replace('File: ', '').split('.')[0] : 'Report';
-        
-        const opt = {
-            margin:       0.5,
-            filename:     `Timesheet_AI_${baseName}.pdf`,
-            image:        { type: 'jpeg', quality: 1.0 },
-            html2canvas:  { 
-                scale: 2, 
-                useCORS: true,
-                backgroundColor: '#ffffff'
-            },
-            jsPDF:        { unit: 'in', format: 'a4', orientation: 'landscape' }
-        };
-        
-        html2pdf().set(opt).from(element).save().then(() => {
-            // Ripristina tutte le variabili CSS e gli stili inline
-            element.style.removeProperty('--bg-color');
-            element.style.removeProperty('--text-primary');
-            element.style.removeProperty('--text-secondary');
-            element.style.removeProperty('--card-bg');
-            element.style.removeProperty('--glass-border');
-            element.style.removeProperty('--table-header');
-            element.style.removeProperty('--table-hover');
-            element.style.backgroundColor = '';
-            element.style.color = '';
-            h4Elements.forEach(h4 => h4.style.color = '');
-            
-            // Ripristina il tema del body
-            document.body.setAttribute('data-theme', originalTheme);
-            void document.body.offsetHeight; // Forza reflow
-            document.body.style.transition = originalTransition;
-            
-            // Rigenera i grafici originali
-            const activeDataRestore = getActiveData();
-            if (activeDataRestore && activeDataRestore.length > 0) {
-                generateCharts(activeDataRestore, false);
-            }
+    const restore = () => {
+        element.classList.remove('pdf-export');
+        element.querySelectorAll('[data-pdf-ignored]').forEach(el => {
+            el.removeAttribute('data-html2canvas-ignore');
+            el.removeAttribute('data-pdf-ignored');
         });
-    }, 500);
+        document.body.setAttribute('data-theme', originalTheme);
+        void document.body.offsetHeight; // forza il reflow
+        document.body.style.transition = originalTransition;
+        const activeDataRestore = getActiveData();
+        if (activeDataRestore && activeDataRestore.length > 0) {
+            generateCharts(activeDataRestore, false);
+        }
+        switchTile(originalTile);
+        if (exportBtn) exportBtn.disabled = false;
+    };
+
+    // 2. Rigenera i grafici (colori per sfondo chiaro, senza animazioni) ora che sono visibili
+    requestAnimationFrame(() => {
+        try {
+            const activeDataForPDF = getActiveData();
+            if (activeDataForPDF && activeDataForPDF.length > 0) {
+                generateCharts(activeDataForPDF, true);
+            }
+        } catch (e) {
+            console.error(e);
+        }
+
+        // Attende che Chart.js abbia disegnato i canvas
+        setTimeout(() => {
+            // Esclude eventuali canvas ancora a dimensione zero (es. grafico team con un solo tecnico)
+            element.querySelectorAll('canvas').forEach(c => {
+                if (!c.width || !c.height || !c.offsetWidth || !c.offsetHeight) {
+                    c.setAttribute('data-html2canvas-ignore', 'true');
+                    c.setAttribute('data-pdf-ignored', '1');
+                }
+            });
+
+            const filenameText = document.getElementById('report-filename').textContent;
+            const baseName = filenameText ? filenameText.replace('File: ', '').split('.')[0] : 'Report';
+            const opt = {
+                margin:       0.4,
+                filename:     `Timesheet_AI_${baseName}.pdf`,
+                image:        { type: 'jpeg', quality: 0.95 },
+                html2canvas:  { scale: 2, useCORS: true, backgroundColor: '#eff0f4' },
+                jsPDF:        { unit: 'in', format: 'a4', orientation: 'landscape' },
+                pagebreak:    { mode: ['css', 'legacy'], avoid: ['.kpi-card', '.chart-card', 'tr'] }
+            };
+
+            html2pdf().set(opt).from(element).save()
+                .then(restore)
+                .catch(err => {
+                    console.error('Export PDF fallito:', err);
+                    restore();
+                    alert("Non è stato possibile generare il PDF. Riprova; se il problema persiste ricarica la pagina.");
+                });
+        }, 600);
+    });
 }
 
 // RULES ENGINE

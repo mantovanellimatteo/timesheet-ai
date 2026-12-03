@@ -826,6 +826,54 @@ body[data-theme="dark"] {
     .magic-progress span { left: 30%; }
 }
 
+/* Focus da tastiera coerente con il tema (niente contorno blu del browser) */
+.btn:focus-visible, .theme-toggle:focus-visible, .tile-tab-btn:focus-visible, .user-logout:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.btn:focus:not(:focus-visible), .theme-toggle:focus:not(:focus-visible), .tile-tab-btn:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* =====================================================================
+   Export PDF: tutte le tile in sequenza, senza tab e pulsanti
+   ===================================================================== */
+.pdf-export .tile-pane {
+    display: block !important;
+    animation: none !important;
+    margin-bottom: 28px;
+}
+.pdf-export .tile-nav-bar,
+.pdf-export .report-bar button,
+.pdf-export .mail-btn,
+.pdf-export #filter-type-select,
+.pdf-export #search-table-input {
+    display: none !important;
+}
+.pdf-export .report-bar {
+    position: static !important;
+}
+/* html2canvas non interpreta le sfumature dentro variabili CSS (var(--sg-sheen)):
+   nel PDF le superfici usano la sola tinta piena */
+.pdf-export .kpi-card,
+.pdf-export .chart-card,
+.pdf-export .presence-matrix-wrapper,
+.pdf-export .clients-table-wrapper,
+.pdf-export .table-wrapper,
+.pdf-export #team-selector-container {
+    background: var(--sg-surface-2) !important;
+}
+.pdf-export .report-bar {
+    background: var(--sg-report-bg) !important;
+}
+.pdf-export .team-user-badge,
+.pdf-export .btn {
+    background: var(--sg-surface-3) !important;
+}
+.pdf-export * {
+    transition: none !important;
+}
+
 /* ---------- Accessibilità ---------- */
 @media (prefers-reduced-motion: reduce) {
     .tile-nav-thumb, .kpi-card, .btn { transition: none !important; }
