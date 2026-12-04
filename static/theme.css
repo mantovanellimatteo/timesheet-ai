@@ -836,6 +836,72 @@ body[data-theme="dark"] {
 }
 
 /* =====================================================================
+   Finestra email anomalie
+   ===================================================================== */
+.mail-card { max-width: min(680px, calc(100vw - 32px)); }
+.mail-card .modal-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--text-primary);
+}
+.mail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.mail-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+.mail-field input,
+.mail-field textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text-primary);
+    background: var(--sg-surface-0, var(--input-bg));
+    border: 1px solid var(--sg-stroke-strong, var(--border));
+    box-shadow: var(--sg-inset-shadow, none);
+    outline: none;
+    font-family: var(--font-ui);
+}
+.mail-field textarea {
+    resize: vertical;
+    min-height: 200px;
+    line-height: 1.45;
+}
+.mail-field input:focus,
+.mail-field textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(200, 36, 63, 0.14);
+}
+.mail-hint {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    min-height: 1.2em;
+}
+.mail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+.mail-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* =====================================================================
    Export PDF: tutte le tile in sequenza, senza tab e pulsanti
    ===================================================================== */
 .pdf-export .tile-pane {

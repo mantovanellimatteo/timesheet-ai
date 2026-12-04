@@ -736,7 +736,7 @@ function renderPresenceTile() {
                 <span class="user-avatar-icon">${icon('user')}</span>
                 <span class="user-name-text">${escapeHtml(u.user)}</span>
             </div>
-            <button class="mail-btn" title="Prepara email con le anomalie di ${escapeHtml(u.user)}" onclick="event.stopPropagation(); openAnomaliesMail('${escapeHtml(u.user)}')">${icon('mail')}</button>
+            <button class="mail-btn" type="button" title="Prepara email con le anomalie di ${escapeHtml(u.user)}" data-mail-user="${escapeHtml(u.user)}">${icon('mail')}</button>
         `;
         tr.appendChild(tdUser);
         
@@ -1210,15 +1210,21 @@ function filterByClient(account) {
     renderResultsTable();
 }
 
-// ===== EMAIL ANOMALIE PER TECNICO (mailto) =====
-const MAILTO_MAX_BODY = 1800; // i client di posta troncano URL troppo lunghi
+// ===== EMAIL ANOMALIE PER TECNICO =====
+// mailto: i client di posta troncano gli URL troppo lunghi; Gmail accetta testi più lunghi
+const MAILTO_MAX_BODY = 1800;
+const GMAIL_MAX_BODY = 6000;
 
-function openAnomaliesMail(user) {
-    const url = buildAnomaliesMailto(user);
-    if (url) window.location.href = url;
-}
+// Pulsanti ✉️ della matrice: listener delegato (niente nomi dentro onclick, così
+// apostrofi o caratteri speciali nel nome non rompono il pulsante)
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mail-user]');
+    if (!btn) return;
+    e.stopPropagation();
+    openAnomaliesMail(btn.getAttribute('data-mail-user'));
+});
 
-function buildAnomaliesMailto(user) {
+function buildAnomaliesMail(user) {
     if (!currentData) return null;
     const uObj = ((currentPresenceSummary && currentPresenceSummary.users) || []).find(u => u.user === user) || {};
     const wDays = (currentPresenceSummary && currentPresenceSummary.working_days) || [];
@@ -1235,22 +1241,112 @@ function buildAnomaliesMailto(user) {
     });
 
     let body = `Ciao,\n\nnel controllo del timesheet${period ? ' del periodo ' + period : ''} sono emerse queste segnalazioni da verificare:\n\n`;
-    if (lines.length === 0) {
-        body += 'Nessuna anomalia rilevata, grazie!\n';
-    } else {
-        let included = 0;
-        for (const l of lines) {
-            if ((body + l).length > MAILTO_MAX_BODY) break;
-            body += l + '\n';
-            included++;
-        }
-        if (included < lines.length) body += `... e altre ${lines.length - included} segnalazioni.\n`;
-    }
+    body += lines.length ? lines.join('\n') + '\n' : 'Nessuna anomalia rilevata, grazie!\n';
     body += '\nPuoi correggere le registrazioni sul gestionale? Grazie.\n';
 
-    const subject = `Timesheet${period ? ' ' + period : ''}: segnalazioni da verificare`;
-    const to = uObj.email || '';
-    return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    return {
+        user,
+        to: uObj.email || '',
+        subject: `Timesheet${period ? ' ' + period : ''}: segnalazioni da verificare`,
+        body,
+        count: lines.length
+    };
+}
+
+// Accorcia il testo se supera il limite, indicando quante righe sono state omesse
+function fitMailBody(body, max) {
+    if (body.length <= max) return body;
+    const footer = '\nPuoi correggere le registrazioni sul gestionale? Grazie.\n';
+    const kept = [];
+    let omitted = 0;
+    let size = footer.length + 60;
+    for (const line of body.replace(footer, '').split('\n')) {
+        if (size + line.length + 1 > max) { if (line.startsWith('- ')) omitted++; continue; }
+        kept.push(line);
+        size += line.length + 1;
+    }
+    return kept.join('\n') + (omitted ? `\n... e altre ${omitted} segnalazioni (vedi il portale).\n` : '\n') + footer;
+}
+
+function currentMailFields() {
+    return {
+        to: document.getElementById('mail-to').value.trim(),
+        subject: document.getElementById('mail-subject').value,
+        body: document.getElementById('mail-body').value
+    };
+}
+
+// Compatibilità: restituisce il link mailto con i dati del tecnico
+function buildAnomaliesMailto(user) {
+    const m = buildAnomaliesMail(user);
+    if (!m) return null;
+    return `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(fitMailBody(m.body, MAILTO_MAX_BODY))}`;
+}
+
+function openAnomaliesMail(user) {
+    const m = buildAnomaliesMail(user);
+    if (!m) return;
+    document.getElementById('mail-modal-user').textContent = user;
+    document.getElementById('mail-to').value = m.to;
+    document.getElementById('mail-subject').value = m.subject;
+    document.getElementById('mail-body').value = m.body;
+    const hint = document.getElementById('mail-hint');
+    hint.textContent = (m.count ? `${m.count} segnalazioni incluse. ` : '') +
+        (m.to ? '' : "Indirizzo non configurato: scrivilo qui o aggiungilo in workforce.json. ") +
+        "Puoi modificare il testo prima dell'invio.";
+    const modal = document.getElementById('mail-modal');
+    modal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    setTimeout(() => document.getElementById(m.to ? 'mail-subject' : 'mail-to').focus(), 50);
+}
+
+function closeMailModal() {
+    const modal = document.getElementById('mail-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    document.body.classList.remove('modal-open');
+}
+
+function handleMailOverlayClick(event) {
+    if (event.target.id === 'mail-modal') closeMailModal();
+}
+
+function sendMailGmail() {
+    const f = currentMailFields();
+    const url = 'https://mail.google.com/mail/?view=cm&fs=1' +
+        `&to=${encodeURIComponent(f.to)}&su=${encodeURIComponent(f.subject)}` +
+        `&body=${encodeURIComponent(fitMailBody(f.body, GMAIL_MAX_BODY))}`;
+    const win = window.open(url, '_blank', 'noopener');
+    if (!win) {
+        alert('Il browser ha bloccato la nuova scheda: consenti i popup per questo sito oppure usa "Copia testo".');
+    }
+}
+
+function sendMailClient() {
+    const f = currentMailFields();
+    window.location.href = `mailto:${encodeURIComponent(f.to)}?subject=${encodeURIComponent(f.subject)}` +
+        `&body=${encodeURIComponent(fitMailBody(f.body, MAILTO_MAX_BODY))}`;
+    const hint = document.getElementById('mail-hint');
+    hint.textContent = 'Se non si apre nulla, sul computer non è configurato un programma di posta predefinito: usa "Apri in Gmail" o "Copia testo".';
+}
+
+async function copyMailText() {
+    const f = currentMailFields();
+    const text = `${f.to ? 'A: ' + f.to + '\n' : ''}Oggetto: ${f.subject}\n\n${f.body}`;
+    const btn = document.getElementById('mail-copy-btn');
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (e) {
+        // Fallback per browser/contesti senza Clipboard API
+        const ta = document.getElementById('mail-body');
+        ta.focus(); ta.select();
+        document.execCommand('copy');
+    }
+    if (btn) {
+        const old = btn.innerHTML;
+        btn.innerHTML = `${icon('check')} Copiato`;
+        setTimeout(() => { btn.innerHTML = old; }, 1800);
+    }
 }
 
 // ===== CHART.JS DASHBOARD =====
@@ -2272,5 +2368,6 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         closeModal();
         closeNonBillableModal();
+        closeMailModal();
     }
 });

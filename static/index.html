@@ -370,6 +370,36 @@
         </div>
     </div>
 
+    <!-- Modal Email anomalie tecnico -->
+    <div id="mail-modal" class="modal-overlay hidden" onclick="handleMailOverlayClick(event)">
+        <div class="modal-card mail-card" role="dialog" aria-modal="true" aria-labelledby="mail-modal-title">
+            <button class="close-btn" onclick="closeMailModal()" title="Chiudi (ESC)" aria-label="Chiudi">&times;</button>
+            <div class="modal-header">
+                <h3 id="mail-modal-title"><span class="ico-wrap" data-icon="mail"></span> Email per <span id="mail-modal-user"></span></h3>
+            </div>
+            <div class="modal-body mail-body">
+                <label class="mail-field">
+                    <span>A</span>
+                    <input type="email" id="mail-to" placeholder="indirizzo@azienda.it">
+                </label>
+                <label class="mail-field">
+                    <span>Oggetto</span>
+                    <input type="text" id="mail-subject">
+                </label>
+                <label class="mail-field mail-field-body">
+                    <span>Testo</span>
+                    <textarea id="mail-body" rows="12"></textarea>
+                </label>
+                <div class="mail-hint" id="mail-hint"></div>
+                <div class="mail-actions">
+                    <button class="btn primary" onclick="sendMailGmail()"><span class="ico-wrap" data-icon="mail"></span> Apri in Gmail</button>
+                    <button class="btn secondary" onclick="sendMailClient()">Programma di posta</button>
+                    <button class="btn secondary" id="mail-copy-btn" onclick="copyMailText()"><span class="ico-wrap" data-icon="copy"></span> Copia testo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Ore Non Fatturabili -->
     <div id="non-billable-modal" class="modal-overlay hidden" onclick="handleNonBillableOverlayClick(event)">
         <div class="modal-card modal-wide">
